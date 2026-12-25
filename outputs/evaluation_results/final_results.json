@@ -1,0 +1,8 @@
+{
+  "model": "Random Forest",
+  "features": 50,
+  "validation_images": 706,
+  "accuracy": 0.949,
+  "macro_f1": 0.9461,
+  "cv_macro_f1": 0.949
+}

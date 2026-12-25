@@ -1,0 +1,6 @@
+{
+  "smoothing": "gaussian",
+  "kernel_size": 5,
+  "equalization": "none",
+  "color_features_from": "original image"
+}

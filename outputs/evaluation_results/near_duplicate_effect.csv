@@ -1,0 +1,4 @@
+group,images,accuracy,macro F1
+with near copy,88,0.9659,0.9208
+without near copy,618,0.9466,0.9452
+all,706,0.949,0.9461

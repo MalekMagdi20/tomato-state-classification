@@ -1,3 +1,4 @@
+import base64
 import json
 from pathlib import Path
 
@@ -410,6 +411,12 @@ def decode_image(file_bytes):
     return cv2.resize(image, (IMAGE_SIZE, IMAGE_SIZE), interpolation=cv2.INTER_AREA)
 
 
+def image_to_data_uri(image):
+    _, buffer = cv2.imencode(".png", cv2.cvtColor(image, cv2.COLOR_RGB2BGR))
+    encoded = base64.b64encode(buffer).decode("ascii")
+    return f"data:image/png;base64,{encoded}"
+
+
 @st.cache_resource
 def load_model():
     model = joblib.load(MODEL_DIR / "best_model.joblib")
@@ -544,7 +551,7 @@ st.markdown(
         /* Result hero card */
         .result-card {
             border-radius: 18px;
-            padding: 1.4rem 1.7rem;
+            padding: 1.3rem 1.55rem;
             margin: 1.1rem 0 0.5rem 0;
             display: flex;
             flex-wrap: wrap;
@@ -552,6 +559,22 @@ st.markdown(
             align-items: center;
             gap: 1.25rem;
             box-shadow: 0 6px 24px rgba(30, 36, 33, 0.04);
+        }
+        .result-left {
+            display: flex;
+            align-items: center;
+            gap: 1.15rem;
+            flex: 1 1 360px;
+        }
+        .result-thumb {
+            width: 118px;
+            height: 118px;
+            object-fit: cover;
+            border-radius: 14px;
+            border: 3px solid #FFFFFF;
+            box-shadow: 0 4px 14px rgba(30, 36, 33, 0.10);
+            flex-shrink: 0;
+            background: #FFFFFF;
         }
         .result-badge {
             font-size: 0.74rem;
@@ -726,13 +749,18 @@ if ratio < 0.02 or ratio > 0.9:
 
 # ---- Prediction Hero Card ----
 
+thumb_uri = image_to_data_uri(image)
+
 st.markdown(
     f"""
     <div class="result-card" style="background: {meta['soft']}; border: 1.5px solid {meta['border']};">
-        <div>
-            <div class="result-badge" style="color: {meta['color']};">Predicted Tomato State · {source_label}</div>
-            <div class="result-class" style="color: {meta['color']};">{meta['icon']} {predicted}</div>
-            <p class="result-desc">{meta['desc']}</p>
+        <div class="result-left">
+            <img class="result-thumb" src="{thumb_uri}" alt="Uploaded tomato" />
+            <div>
+                <div class="result-badge" style="color: {meta['color']};">Predicted Tomato State · {source_label}</div>
+                <div class="result-class" style="color: {meta['color']};">{meta['icon']} {predicted}</div>
+                <p class="result-desc">{meta['desc']}</p>
+            </div>
         </div>
         <div class="stat-group">
             <div class="stat-box">

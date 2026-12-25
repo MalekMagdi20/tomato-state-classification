@@ -1,0 +1,10 @@
+option,specks,holes,tomato_ratio,border_white,problem,defects
+"background_distance, Gaussian 5",1.944,3.438,0.465,0.08,0.006,5.382
+"gray, CLAHE + Gaussian 5",6.7,7.1,0.415,0.108,0.006,13.8
+"gray, Gaussian 5",2.406,3.575,0.419,0.103,0.0,5.981
+"lab_a, Gaussian 5",1.462,1.775,0.357,0.043,0.0,3.237
+"saturation, CLAHE + Gaussian 5",9.606,8.156,0.398,0.169,0.0,17.762
+"saturation, Gaussian 5",8.262,5.456,0.39,0.166,0.0,13.718
+"saturation, Gaussian 9",5.588,3.331,0.391,0.161,0.0,8.919
+"saturation, median 5",6.312,3.875,0.388,0.165,0.006,10.187000000000001
+"saturation, no filter",15.269,13.688,0.387,0.167,0.0,28.957

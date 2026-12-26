@@ -8,12 +8,9 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(
-    page_title="Tomato State Classifier",
-    page_icon="🍅",
-    layout="wide",
-    initial_sidebar_state="collapsed",
-)
+from ui import render_empty_state, render_hero, render_input, render_result, setup_page
+
+setup_page()
 
 BASE_DIR = Path(__file__).parent
 MODEL_DIR = BASE_DIR / "models"
@@ -21,37 +18,6 @@ CLASS_ORDER = ["Unripe", "Ripe", "Old", "Damaged"]
 IMAGE_SIZE = 256
 CLOSE_SIZE = 9
 SEED = 42
-
-CLASS_META = {
-    "Unripe": {
-        "color": "#2E7D4F",
-        "soft": "#ECFDF3",
-        "border": "#A7F3D0",
-        "icon": "🟢",
-        "desc": "Firm green-to-yellow skin with early-stage pigment and smooth surface texture.",
-    },
-    "Ripe": {
-        "color": "#E05A1E",
-        "soft": "#FFF7ED",
-        "border": "#FED7AA",
-        "icon": "🟠",
-        "desc": "Vibrant orange-red coloration with uniform, healthy surface texture.",
-    },
-    "Old": {
-        "color": "#B91C1C",
-        "soft": "#FEF2F2",
-        "border": "#FECACA",
-        "icon": "🔴",
-        "desc": "Deep red overripe coloration with softer texture and higher surface variation.",
-    },
-    "Damaged": {
-        "color": "#881337",
-        "soft": "#FFF1F2",
-        "border": "#FECDD3",
-        "icon": "⚠️",
-        "desc": "Visible surface defects, dark spots, or high-contrast irregular texture.",
-    },
-}
 
 SAMPLE_PATHS = {
     "Unripe": BASE_DIR / "dataset/content/ieee-mbl-cls/val/Unripe/u (1016).jpg",
@@ -436,219 +402,7 @@ def classify(image, model, settings):
     return raw_mask, clean, chosen_method, scores, ratio, probability_table, row
 
 
-# ---- Styling ----
-
-st.markdown(
-    """
-    <style>
-        /* Hide sidebar, collapse control, and top Streamlit toolbar clutter */
-        [data-testid="stSidebar"],
-        [data-testid="stSidebarNav"],
-        [data-testid="collapsedControl"],
-        header[data-testid="stHeader"] {
-            display: none !important;
-        }
-
-        /* Clean page container sized to fit comfortably on one screen */
-        .block-container {
-            max-width: 980px;
-            padding-top: 2rem;
-            padding-bottom: 2rem;
-        }
-
-        /* Hero banner */
-        .hero-card {
-            background: linear-gradient(135deg, #FFFFFF 0%, #FFF5F2 55%, #F4FBF6 100%);
-            border: 1px solid #EAE4DC;
-            border-radius: 20px;
-            padding: 1.65rem 2rem 1.45rem 2rem;
-            margin-bottom: 1.15rem;
-            box-shadow: 0 8px 30px rgba(30, 36, 33, 0.04);
-        }
-        .hero-kicker {
-            display: inline-block;
-            font-size: 0.72rem;
-            font-weight: 700;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            color: #D93829;
-            background: #FEECE9;
-            padding: 0.28rem 0.72rem;
-            border-radius: 999px;
-            margin-bottom: 0.6rem;
-        }
-        .hero-title {
-            font-size: 2.1rem;
-            font-weight: 800;
-            color: #1E2421;
-            margin: 0 0 0.35rem 0;
-            letter-spacing: -0.025em;
-            line-height: 1.15;
-        }
-        .hero-subtitle {
-            font-size: 0.96rem;
-            color: #57605B;
-            margin: 0 0 1rem 0;
-            line-height: 1.48;
-        }
-        .pill-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.5rem;
-        }
-        .meta-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.35rem;
-            font-size: 0.8rem;
-            font-weight: 600;
-            color: #37413C;
-            background: #FFFFFF;
-            border: 1px solid #E5DFD6;
-            border-radius: 999px;
-            padding: 0.28rem 0.75rem;
-        }
-        .meta-pill strong {
-            color: #1E2421;
-        }
-
-        /* Uploader container polish */
-        [data-testid="stFileUploader"] {
-            background: #FFFFFF;
-            border: 1.5px dashed #D7CFC4;
-            border-radius: 16px;
-            padding: 0.65rem 1rem;
-            transition: border-color 0.2s ease, box-shadow 0.2s ease;
-        }
-        [data-testid="stFileUploader"]:hover {
-            border-color: #D93829;
-            box-shadow: 0 4px 16px rgba(217, 56, 41, 0.08);
-        }
-
-        /* Sample buttons */
-        .sample-label {
-            font-size: 0.82rem;
-            font-weight: 600;
-            color: #6B726E;
-            margin: 0.55rem 0 0.35rem 0;
-        }
-        div.stButton > button {
-            border-radius: 999px;
-            border: 1px solid #E4DDD4;
-            background: #FFFFFF;
-            color: #2B332F;
-            font-weight: 600;
-            font-size: 0.84rem;
-            padding: 0.35rem 0.85rem;
-            transition: all 0.15s ease;
-        }
-        div.stButton > button:hover {
-            border-color: #D93829;
-            color: #D93829;
-            background: #FFF7F5;
-        }
-
-        /* Result hero card */
-        .result-card {
-            border-radius: 18px;
-            padding: 1.3rem 1.55rem;
-            margin: 1.1rem 0 0.5rem 0;
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            align-items: center;
-            gap: 1.25rem;
-            box-shadow: 0 6px 24px rgba(30, 36, 33, 0.04);
-        }
-        .result-left {
-            display: flex;
-            align-items: center;
-            gap: 1.15rem;
-            flex: 1 1 360px;
-        }
-        .result-thumb {
-            width: 118px;
-            height: 118px;
-            object-fit: cover;
-            border-radius: 14px;
-            border: 3px solid #FFFFFF;
-            box-shadow: 0 4px 14px rgba(30, 36, 33, 0.10);
-            flex-shrink: 0;
-            background: #FFFFFF;
-        }
-        .result-badge {
-            font-size: 0.74rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            margin-bottom: 0.25rem;
-        }
-        .result-class {
-            font-size: 2rem;
-            font-weight: 800;
-            margin: 0;
-            letter-spacing: -0.02em;
-            line-height: 1.15;
-        }
-        .result-desc {
-            font-size: 0.92rem;
-            color: #4B5550;
-            margin: 0.35rem 0 0 0;
-            max-width: 520px;
-        }
-        .stat-group {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.75rem;
-        }
-        .stat-box {
-            background: rgba(255, 255, 255, 0.88);
-            border: 1px solid rgba(0, 0, 0, 0.07);
-            border-radius: 14px;
-            padding: 0.65rem 1rem;
-            min-width: 118px;
-            text-align: center;
-        }
-        .stat-label {
-            font-size: 0.72rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: #6B726E;
-        }
-        .stat-value {
-            font-size: 1.16rem;
-            font-weight: 800;
-            color: #1E2421;
-            margin-top: 0.15rem;
-        }
-
-        /* Empty state */
-        .empty-state {
-            background: #FFFFFF;
-            border: 1px solid #EAE4DC;
-            border-radius: 16px;
-            padding: 1.6rem;
-            text-align: center;
-            color: #57605B;
-            margin-top: 1rem;
-        }
-        .empty-state h4 {
-            margin: 0 0 0.35rem 0;
-            color: #1E2421;
-            font-weight: 700;
-        }
-        .empty-state p {
-            margin: 0;
-            font-size: 0.9rem;
-        }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-
-# ---- Load Model ----
+# ---- App Flow ----
 
 try:
     model, settings = load_model()
@@ -656,73 +410,11 @@ except Exception as error:
     st.error(f"Could not load the model from the models folder: {error}")
     st.stop()
 
-
-# ---- Hero Header ----
-
-st.markdown(
-    f"""
-    <div class="hero-card">
-        <div class="hero-kicker">Classical Digital Image Processing · No Deep Learning</div>
-        <h1 class="hero-title">🍅 Tomato State Classifier</h1>
-        <p class="hero-subtitle">
-            Automated ripeness and defect inspection using adaptive multi-method segmentation,
-            morphological cleanup, HSV/Lab color statistics, GLCM texture descriptors, and a Random Forest classifier.
-        </p>
-        <div class="pill-row">
-            <span class="meta-pill">Model: <strong>{settings['model']}</strong></span>
-            <span class="meta-pill">Features: <strong>{len(settings['columns'])} ({settings['feature_set']})</strong></span>
-            <span class="meta-pill">CV Macro F1: <strong>{settings['cv_macro_f1']:.1%}</strong></span>
-            <span class="meta-pill">Training Set: <strong>{settings['training_images']:,} images</strong></span>
-            <span class="meta-pill">Classes: <strong>Unripe · Ripe · Old · Damaged</strong></span>
-        </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-
-# ---- Input Area (Uploader + Optional Sample Picker) ----
-
-uploaded = st.file_uploader(
-    "Upload a tomato photograph (single tomato on a plain background works best)",
-    type=["jpg", "jpeg", "png", "jfif", "bmp", "webp"],
-)
-
-available_samples = {label: path for label, path in SAMPLE_PATHS.items() if path.exists()}
-if available_samples:
-    st.markdown('<div class="sample-label">Or test instantly with a validation sample:</div>', unsafe_allow_html=True)
-    sample_cols = st.columns(len(available_samples) + 1)
-    for col, (label, path) in zip(sample_cols, available_samples.items()):
-        meta = CLASS_META[label]
-        if col.button(f"{meta['icon']} {label}", key=f"sample_{label}", width="stretch"):
-            st.session_state["selected_sample"] = label
-    if st.session_state.get("selected_sample"):
-        if sample_cols[-1].button("✕ Clear", key="clear_sample", width="stretch"):
-            st.session_state.pop("selected_sample", None)
-            st.rerun()
-
-file_bytes = None
-source_label = None
-
-if uploaded is not None:
-    file_bytes = uploaded.getvalue()
-    source_label = uploaded.name
-    st.session_state.pop("selected_sample", None)
-elif st.session_state.get("selected_sample") in available_samples:
-    sample_name = st.session_state["selected_sample"]
-    file_bytes = available_samples[sample_name].read_bytes()
-    source_label = f"Sample ({sample_name})"
+render_hero(settings)
+file_bytes, source_label = render_input(SAMPLE_PATHS)
 
 if file_bytes is None:
-    st.markdown(
-        """
-        <div class="empty-state">
-            <h4>Ready to inspect a tomato</h4>
-            <p>Drop an image above or pick one of the sample buttons to predict its state.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    render_empty_state()
     st.stop()
 
 image = decode_image(file_bytes)
@@ -730,53 +422,14 @@ if image is None:
     st.error("This file could not be read as an image.")
     st.stop()
 
-
-# ---- Run Pipeline ----
-
 with st.spinner("Running segmentation, morphology, feature extraction, and classification..."):
     raw_mask, clean, chosen_method, scores, ratio, probabilities, feature_row = classify(image, model, settings)
 
-predicted = probabilities.idxmax()
-confidence = float(probabilities.max())
-meta = CLASS_META[predicted]
-method_label = chosen_method.replace("_", " ").title()
-
-if ratio < 0.02 or ratio > 0.9:
-    st.warning(
-        f"The segmented mask covers {ratio:.0%} of the frame, which suggests the segmentation may have struggled with this background. Treat the prediction with caution."
-    )
-
-
-# ---- Prediction Hero Card ----
-
-thumb_uri = image_to_data_uri(image)
-
-st.markdown(
-    f"""
-    <div class="result-card" style="background: {meta['soft']}; border: 1.5px solid {meta['border']};">
-        <div class="result-left">
-            <img class="result-thumb" src="{thumb_uri}" alt="Uploaded tomato" />
-            <div>
-                <div class="result-badge" style="color: {meta['color']};">Predicted Tomato State · {source_label}</div>
-                <div class="result-class" style="color: {meta['color']};">{meta['icon']} {predicted}</div>
-                <p class="result-desc">{meta['desc']}</p>
-            </div>
-        </div>
-        <div class="stat-group">
-            <div class="stat-box">
-                <div class="stat-label">Confidence</div>
-                <div class="stat-value" style="color: {meta['color']};">{confidence:.1%}</div>
-            </div>
-            <div class="stat-box">
-                <div class="stat-label">Mask Coverage</div>
-                <div class="stat-value">{ratio:.1%}</div>
-            </div>
-            <div class="stat-box">
-                <div class="stat-label">Best Method</div>
-                <div class="stat-value" style="font-size: 0.95rem;">{method_label}</div>
-            </div>
-        </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
+render_result(
+    thumb_uri=image_to_data_uri(image),
+    source_label=source_label,
+    predicted=probabilities.idxmax(),
+    confidence=float(probabilities.max()),
+    ratio=ratio,
+    chosen_method=chosen_method,
 )

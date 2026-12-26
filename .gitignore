@@ -3,8 +3,9 @@
 venv/
 env/
 
-# Raw dataset & generated per-image masks
+# Raw dataset, local course sections & generated per-image masks
 dataset/
+sections/
 outputs/masks_best_of_fast/
 outputs/masks_clean/
 

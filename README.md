@@ -6,7 +6,8 @@ Classical digital image processing and machine learning pipeline for classifying
 
 ```text
 Tomato State Classification/
-├── app.py                        # Streamlit web application
+├── app.py                        # Streamlit entry point & classical CV/ML pipeline
+├── ui.py                         # Minimal native Streamlit UI components
 ├── requirements.txt              # Python dependencies
 ├── .streamlit/config.toml        # Streamlit theme & configuration
 ├── dataset/                      # Tomatoes dataset (7,226 images, 256x256)

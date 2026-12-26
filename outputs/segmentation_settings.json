@@ -1,13 +1,7 @@
 {
-  "method": "best_of_fast",
-  "manual_threshold": 60,
-  "fast_candidates": [
-    "otsu_gray",
-    "otsu_saturation",
-    "otsu_lab_a",
-    "flood_border",
-    "kmeans_lab",
-    "border_ring_distance"
-  ],
-  "mask_folder": "..\\outputs\\masks_best_of_fast"
+  "method": "otsu",
+  "mask_folder": "..\\outputs\\masks_otsu",
+  "smoothing": "gaussian",
+  "kernel_size": 5,
+  "morphological_post_processing": false
 }

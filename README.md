@@ -32,9 +32,48 @@ Tomato State Classification/
 - **Validation Accuracy (706 images):** `94.90%`
 - **Validation Macro F1 (706 images):** `94.61%` (`94.52%` excluding near-duplicates)
 
+## Installation
+
+Requires Python 3.11 to 3.14 and `pip`.
+
+1. Clone the repository and enter the project directory:
+
+```bash
+git clone <repository-url>
+cd tomato-state-classification
+```
+
+2. Create and activate a virtual environment:
+
+```powershell
+# Windows (PowerShell)
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+```bash
+# macOS / Linux
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+3. Install the project dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+> `requirements.txt` pins `scikit-learn==1.9.1` to match the saved model in `models/best_model.joblib`. To execute the notebooks in `notebooks/`, install `jupyter` or `ipykernel` as well.
+
 ## Running the Streamlit App
 
-From the project root directory:
+With the virtual environment activated, launch the app from the project root:
+
+```bash
+streamlit run app.py
+```
+
+Or run it directly on Windows without activating `.venv`:
 
 ```powershell
 .\.venv\Scripts\streamlit.exe run app.py

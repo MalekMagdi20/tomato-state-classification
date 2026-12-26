@@ -216,16 +216,9 @@ def mask_box(mask):
 
 def color_features(image, mask):
     names = [
-        "sat_mean", "sat_std", "val_mean", "val_std", "hue_sin", "hue_cos",
+        "sat_mean", "sat_std", "val_mean", "val_std", "hue_sin", "hue_cos", "hue_resultant",
         "L_mean", "L_std", "a_mean", "a_std", "b_mean", "b_std",
-        "red_share", "orange_share", "yellow_share", "green_share", "dark_share", "colorless_share",
-        "L_p10", "L_p50", "L_p90",
-        "a_p10", "a_p50", "a_p90",
-        "b_p10", "b_p50", "b_p90",
-        "sat_p10", "sat_p90",
-        "val_p10", "val_p90",
-        "hue_resultant",
-        "deep_red_share", "brown_rot_share", "highlight_share",
+        "red_share", "orange_share", "yellow_share", "green_share", "dark_share",
     ]
     inside = mask > 0
     if not inside.any():
@@ -240,29 +233,14 @@ def color_features(image, mask):
     sin_mean = float(np.sin(angle).mean())
     cos_mean = float(np.cos(angle).mean())
     hue_resultant = float(np.hypot(sin_mean, cos_mean))
-    L_p10, L_p50, L_p90 = np.percentile(lightness, [10, 50, 90])
-    a_p10, a_p50, a_p90 = np.percentile(green_red, [10, 50, 90])
-    b_p10, b_p50, b_p90 = np.percentile(blue_yellow, [10, 50, 90])
-    sat_p10, sat_p90 = np.percentile(saturation, [10, 90])
-    val_p10, val_p90 = np.percentile(value, [10, 90])
     is_red = (hue < 8) | (hue > 171)
-    deep_red_share = float((is_red & (lightness < 120) & (saturation > 120)).mean())
-    brown_rot_share = float(((lightness < 95) & (green_red < 145) & (saturation < 160)).mean())
-    highlight_share = float(((lightness > 210) & (saturation < 90)).mean())
     values = [
         saturation.mean(), saturation.std(), value.mean(), value.std(),
-        sin_mean, cos_mean,
+        sin_mean, cos_mean, hue_resultant,
         lightness.mean(), lightness.std(), green_red.mean(), green_red.std(), blue_yellow.mean(), blue_yellow.std(),
         is_red.mean(), ((hue >= 8) & (hue <= 20)).mean(),
         ((hue >= 21) & (hue <= 37)).mean(), ((hue >= 38) & (hue <= 90)).mean(),
-        (value < 60).mean(), (saturation < 40).mean(),
-        L_p10, L_p50, L_p90,
-        a_p10, a_p50, a_p90,
-        b_p10, b_p50, b_p90,
-        sat_p10, sat_p90,
-        val_p10, val_p90,
-        hue_resultant,
-        deep_red_share, brown_rot_share, highlight_share,
+        (value < 60).mean(),
     ]
     return {f"color_{name}": float(value) for name, value in zip(names, values)}
 
@@ -297,7 +275,6 @@ def glcm_properties(matrix):
     return {
         "contrast": np.sum((row_levels - column_levels) ** 2 * matrix),
         "homogeneity": np.sum(matrix / (1 + (row_levels - column_levels) ** 2)),
-        "energy": np.sum(matrix ** 2),
         "entropy": -np.sum(nonzero * np.log(nonzero)),
     }
 
@@ -315,50 +292,30 @@ def inner_tomato(image, mask):
     return crop_rgb, gray_image, inner_mask
 
 
-def local_std_map(channel, ksize=9):
-    values = channel.astype(np.float32)
-    mean = cv2.blur(values, (ksize, ksize))
-    sq_mean = cv2.blur(values * values, (ksize, ksize))
-    return np.sqrt(np.maximum(sq_mean - mean * mean, 0.0))
-
-
 def texture_features(image, mask):
     names = [
-        "contrast", "homogeneity", "energy", "entropy", "dark_share", "edge_density",
+        "contrast", "homogeneity", "entropy",
         "glcm_contrast_d3", "glcm_homogeneity_d3",
-        "laplacian_std", "local_gray_std_mean", "local_gray_std_p90",
-        "local_a_std_mean", "local_a_std_p90",
-        "dark_blob_ratio", "grad_p90",
+        "dark_share", "edge_density", "grad_p90",
     ]
     if np.count_nonzero(mask) < 100:
         return {f"texture_{name}": 0.0 for name in names}
-    crop_rgb, gray_image, inner_mask = inner_tomato(image, mask)
+    _, gray_image, inner_mask = inner_tomato(image, mask)
     level_image = quantize_tomato(gray_image, inner_mask)
     properties_d1 = [glcm_properties(glcm_matrix(level_image, inner_mask, row, column)) for row, column in GLCM_OFFSETS.values()]
-    features = {f"texture_{name}": float(np.mean([values[name] for values in properties_d1])) for name in ["contrast", "homogeneity", "energy", "entropy"]}
+    features = {f"texture_{name}": float(np.mean([values[name] for values in properties_d1])) for name in ["contrast", "homogeneity", "entropy"]}
     properties_d3 = [glcm_properties(glcm_matrix(level_image, inner_mask, row * 3, column * 3)) for row, column in [(0, 1), (-1, 0)]]
     features["texture_glcm_contrast_d3"] = float(np.mean([values["contrast"] for values in properties_d3]))
     features["texture_glcm_homogeneity_d3"] = float(np.mean([values["homogeneity"] for values in properties_d3]))
     inside = inner_mask > 0
     dark_mask = inside & (gray_image < 0.6 * np.median(gray_image[inside]))
     features["texture_dark_share"] = float(dark_mask.sum() / max(inside.sum(), 1))
-    region_count, _, stats, _ = cv2.connectedComponentsWithStats(dark_mask.astype(np.uint8), connectivity=8)
-    largest_dark = float(stats[1:, cv2.CC_STAT_AREA].max()) if region_count > 1 else 0.0
-    features["texture_dark_blob_ratio"] = largest_dark / max(float(inside.sum()), 1.0)
     blurred = cv2.GaussianBlur(gray_image, (5, 5), 0)
     edges = cv2.Canny(blurred, 50, 150)
     features["texture_edge_density"] = float((edges[inside] > 0).mean())
-    features["texture_laplacian_std"] = float(cv2.Laplacian(blurred, cv2.CV_32F)[inside].std())
     gx = cv2.Sobel(blurred, cv2.CV_32F, 1, 0, ksize=3)
     gy = cv2.Sobel(blurred, cv2.CV_32F, 0, 1, ksize=3)
     features["texture_grad_p90"] = float(np.percentile(np.hypot(gx, gy)[inside], 90))
-    loc_gray = local_std_map(gray_image, ksize=9)[inside]
-    features["texture_local_gray_std_mean"] = float(loc_gray.mean())
-    features["texture_local_gray_std_p90"] = float(np.percentile(loc_gray, 90))
-    lab_a = cv2.cvtColor(crop_rgb, cv2.COLOR_RGB2LAB)[:, :, 1]
-    loc_a = local_std_map(lab_a, ksize=9)[inside]
-    features["texture_local_a_std_mean"] = float(loc_a.mean())
-    features["texture_local_a_std_p90"] = float(np.percentile(loc_a, 90))
     return features
 
 

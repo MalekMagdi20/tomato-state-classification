@@ -2,13 +2,8 @@
   "shape": [
     "shape_area_ratio",
     "shape_circularity",
-    "shape_aspect_ratio",
     "shape_solidity",
     "shape_extent",
-    "shape_eccentricity",
-    "shape_hu1",
-    "shape_hu2",
-    "shape_hu3",
     "shape_center_offset"
   ],
   "chain": [
@@ -28,6 +23,7 @@
     "color_val_std",
     "color_hue_sin",
     "color_hue_cos",
+    "color_hue_resultant",
     "color_L_mean",
     "color_L_std",
     "color_a_mean",
@@ -38,41 +34,16 @@
     "color_orange_share",
     "color_yellow_share",
     "color_green_share",
-    "color_dark_share",
-    "color_colorless_share",
-    "color_L_p10",
-    "color_L_p50",
-    "color_L_p90",
-    "color_a_p10",
-    "color_a_p50",
-    "color_a_p90",
-    "color_b_p10",
-    "color_b_p50",
-    "color_b_p90",
-    "color_sat_p10",
-    "color_sat_p90",
-    "color_val_p10",
-    "color_val_p90",
-    "color_hue_resultant",
-    "color_deep_red_share",
-    "color_brown_rot_share",
-    "color_highlight_share"
+    "color_dark_share"
   ],
   "texture": [
     "texture_contrast",
     "texture_homogeneity",
-    "texture_energy",
     "texture_entropy",
     "texture_glcm_contrast_d3",
     "texture_glcm_homogeneity_d3",
     "texture_dark_share",
-    "texture_dark_blob_ratio",
     "texture_edge_density",
-    "texture_laplacian_std",
-    "texture_grad_p90",
-    "texture_local_gray_std_mean",
-    "texture_local_gray_std_p90",
-    "texture_local_a_std_mean",
-    "texture_local_a_std_p90"
+    "texture_grad_p90"
   ]
 }

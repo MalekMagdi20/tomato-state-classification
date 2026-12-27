@@ -1,8 +1,8 @@
 {
   "model": "Random Forest",
-  "features": 26,
+  "features": 67,
   "validation_images": 700,
-  "accuracy": 0.92,
-  "macro_f1": 0.9098,
-  "cv_macro_f1": 0.9193
+  "accuracy": 0.9086,
+  "macro_f1": 0.8951,
+  "cv_macro_f1": 0.9178
 }

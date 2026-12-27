@@ -94,8 +94,8 @@ def render_hero(settings):
         st.badge("Classical Digital Image Processing · No Deep Learning", color="red")
         st.title("🍅 Tomato State Classifier")
         st.caption(
-            "Automated ripeness and defect inspection using adaptive multi-method segmentation, "
-            "morphological cleanup, HSV/Lab color statistics, GLCM texture descriptors, and a Random Forest classifier."
+            "Automated ripeness and defect inspection using Gaussian smoothing, Otsu segmentation, "
+            "morphological cleanup, 3D RGB color histograms, uniform 8-level GLCM texture descriptors, and a Random Forest classifier."
         )
         st.markdown(" ".join(badges))
 

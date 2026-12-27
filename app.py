@@ -16,124 +16,35 @@ BASE_DIR = Path(__file__).parent
 MODEL_DIR = BASE_DIR / "models"
 CLASS_ORDER = ["Unripe", "Ripe", "Old", "Damaged"]
 IMAGE_SIZE = 256
+SMOOTH_KERNEL = 5
 CLOSE_SIZE = 9
-SEED = 42
+RGB_BINS = (4, 4, 4)
+GLCM_LEVELS = 8
+GLCM_OFFSETS = ((0, 1), (-1, 1), (-1, 0), (-1, -1))
 
 SAMPLE_PATHS = {
-    "Unripe": BASE_DIR / "dataset/content/ieee-mbl-cls/val/Unripe/u (1016).jpg",
-    "Ripe": BASE_DIR / "dataset/content/ieee-mbl-cls/val/Ripe/r (1010).jpg",
-    "Old": BASE_DIR / "dataset/content/ieee-mbl-cls/val/Old/o (1008).jpg",
-    "Damaged": BASE_DIR / "dataset/content/ieee-mbl-cls/val/Damaged/d (115).jpg",
+    "Unripe": BASE_DIR / "dataset/content/ieee-mbl-cls/val/Unripe/u (1107).jpg",
+    "Ripe": BASE_DIR / "dataset/content/ieee-mbl-cls/val/Ripe/r (1240).jpg",
+    "Old": BASE_DIR / "dataset/content/ieee-mbl-cls/val/Old/o (1842).jpg",
+    "Damaged": BASE_DIR / "dataset/content/ieee-mbl-cls/val/Damaged/d (182).png",
 }
 
 
-# ---- Notebooks 03 to 05: the same functions, applied to one image ----
-
-def gray_channel(image, kernel_size=5):
-    return cv2.GaussianBlur(cv2.cvtColor(image, cv2.COLOR_RGB2GRAY), (kernel_size, kernel_size), 0)
-
-
-def saturation_channel(image, kernel_size=9):
-    return cv2.GaussianBlur(cv2.cvtColor(image, cv2.COLOR_RGB2HSV)[:, :, 1], (kernel_size, kernel_size), 0)
-
-
-def lab_a_channel(image, kernel_size=5):
-    return cv2.GaussianBlur(cv2.cvtColor(image, cv2.COLOR_RGB2LAB)[:, :, 1], (kernel_size, kernel_size), 0)
-
-
-segmentation_methods = {}
-
-
-def border_of(array):
-    return np.concatenate([array[0], array[-1], array[:, 0], array[:, -1]])
-
+# ---- Notebook 02 & 03: Smoothing + Otsu Segmentation ----
 
 def orient_mask(mask):
-    return cv2.bitwise_not(mask) if border_of(mask).mean() > 127 else mask
+    border = np.concatenate([mask[0, :], mask[-1, :], mask[:, 0], mask[:, -1]])
+    return cv2.bitwise_not(mask) if border.mean() > 127 else mask
 
 
-def otsu_gray(image):
-    return orient_mask(cv2.threshold(gray_channel(image), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1])
+def otsu_segment(image):
+    smoothed = cv2.GaussianBlur(image, (SMOOTH_KERNEL, SMOOTH_KERNEL), 0)
+    gray = cv2.cvtColor(smoothed, cv2.COLOR_RGB2GRAY)
+    _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    return orient_mask(mask)
 
 
-def otsu_saturation(image):
-    return cv2.threshold(saturation_channel(image), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
-
-
-def otsu_lab_a(image):
-    return orient_mask(cv2.threshold(lab_a_channel(image), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1])
-
-
-def flood_border(image, tolerance=14):
-    height, width = image.shape[:2]
-    blurred_lab = cv2.GaussianBlur(cv2.cvtColor(image, cv2.COLOR_RGB2LAB), (5, 5), 0)
-    mask = np.zeros((height + 2, width + 2), np.uint8)
-    flags = 4 | cv2.FLOODFILL_MASK_ONLY | cv2.FLOODFILL_FIXED_RANGE | (255 << 8)
-    positions_x = np.linspace(1, width - 2, 5).astype(int)
-    positions_y = np.linspace(1, height - 2, 5).astype(int)
-    seeds = [(x, 1) for x in positions_x[:4]] + [(x, height - 2) for x in positions_x[1:]]
-    seeds += [(1, y) for y in positions_y[1:]] + [(width - 2, y) for y in positions_y[:4]]
-    for seed in seeds:
-        if mask[seed[1] + 1, seed[0] + 1] == 0:
-            cv2.floodFill(blurred_lab, mask, seed, 0, (tolerance,) * 3, (tolerance,) * 3, flags)
-    return ((mask[1:-1, 1:-1] == 0).astype(np.uint8)) * 255
-
-
-def kmeans_lab(image, clusters=3, size=96, band=6):
-    cv2.setRNGSeed(SEED)
-    small_image = cv2.resize(image, (size, size), interpolation=cv2.INTER_AREA)
-    small_hsv = cv2.cvtColor(small_image, cv2.COLOR_RGB2HSV)
-    lab_pixels = cv2.cvtColor(small_image, cv2.COLOR_RGB2LAB).reshape(-1, 3).astype(np.float32)
-    criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 20, 1.0)
-    _, labels, _ = cv2.kmeans(lab_pixels, clusters, None, criteria, 3, cv2.KMEANS_PP_CENTERS)
-    labels = labels.reshape(size, size)
-    border_band = np.zeros((size, size), bool)
-    border_band[:band], border_band[-band:], border_band[:, :band], border_band[:, -band:] = True, True, True, True
-    tomato = np.zeros((size, size), bool)
-    for cluster in range(clusters):
-        cluster_pixels = labels == cluster
-        if not cluster_pixels.any():
-            continue
-        touches_border = (cluster_pixels & border_band).sum() / border_band.sum() > 0.15
-        is_paper = small_hsv[:, :, 1][cluster_pixels].mean() < 25 and small_hsv[:, :, 2][cluster_pixels].mean() > 150
-        if not touches_border and not is_paper:
-            tomato |= cluster_pixels
-    return cv2.resize(tomato.astype(np.uint8) * 255, image.shape[1::-1], interpolation=cv2.INTER_NEAREST)
-
-
-def valid_region(image):
-    near_black = (image.max(axis=2) < 20).astype(np.uint8)
-    region_count, labels = cv2.connectedComponents(near_black, connectivity=4)
-    border_labels = set(np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))) - {0}
-    corners = np.isin(labels, list(border_labels)).astype(np.uint8)
-    corners = cv2.dilate(corners, np.ones((5, 5), np.uint8))
-    return corners == 0
-
-
-def border_ring_distance_map(image, ring_width=20):
-    valid = valid_region(image)
-    if not valid.any():
-        return np.zeros(image.shape[:2], dtype=np.uint8), valid
-    padded = np.pad(valid.astype(np.uint8), ring_width)
-    ring_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * ring_width + 1, 2 * ring_width + 1))
-    eroded = cv2.erode(padded, ring_kernel)[ring_width:-ring_width, ring_width:-ring_width]
-    ring = valid & (eroded == 0)
-    if ring.sum() < 50:
-        ring = valid
-    lab_image = cv2.GaussianBlur(cv2.cvtColor(image, cv2.COLOR_RGB2LAB), (5, 5), 0).astype(np.float32)
-    background_color = np.median(lab_image[ring], axis=0)
-    distance = np.linalg.norm(lab_image - background_color, axis=2)
-    distance[~valid] = 0
-    return np.clip(distance, 0, 255).astype(np.uint8), valid
-
-
-def border_ring_distance(image, minimum_threshold=12):
-    distance, valid = border_ring_distance_map(image)
-    if not valid.any():
-        return np.zeros(image.shape[:2], dtype=np.uint8)
-    threshold = cv2.threshold(distance[valid].reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[0]
-    return ((distance > max(threshold, minimum_threshold)) & valid).astype(np.uint8) * 255
-
+# ---- Notebook 04: Morphological Cleanup ----
 
 def fill_holes(mask):
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -142,182 +53,79 @@ def fill_holes(mask):
     return filled
 
 
-def mask_quality(mask, colored, saturation, paper):
-    empty = {"quality": 0.0, "coverage": 0.0, "solidity": 0.0, "main_share": 0.0, "border_white": 0.0, "color_gap": 0.0, "paper_share": 0.0, "ratio": 0.0, "specks": 0}
-    region_count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
-    if region_count < 2:
-        return empty
-    areas = stats[1:, cv2.CC_STAT_AREA]
-    main_mask = ((labels == 1 + int(np.argmax(areas))).astype(np.uint8)) * 255
-    main_share = float(areas.max() / areas.sum())
-    filled_main = fill_holes(main_mask)
-    contours, _ = cv2.findContours(filled_main, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    hull_area = cv2.contourArea(cv2.convexHull(np.vstack(contours)))
-    solidity = min(np.count_nonzero(filled_main) / hull_area, 1.0) if hull_area > 0 else 0.0
-    inside = filled_main > 0
-    colored_total = colored.sum()
-    coverage = float((colored & inside).sum() / colored_total) if colored_total > 0.01 * colored.size else 1.0
-    color_gap = float(saturation[inside].mean() - saturation[~inside].mean()) if (~inside).any() else 0.0
-    border_white = float((border_of(mask) > 0).mean())
-    paper_share = float(paper[mask > 0].mean())
-    ratio = np.count_nonzero(mask) / mask.size
-    valid = 0.02 <= ratio <= 0.9 and color_gap > 0
-    quality = coverage * solidity * main_share * (1 - border_white) * (1 - paper_share) if valid else 0.0
-    return {"quality": quality, "coverage": coverage, "solidity": solidity, "main_share": main_share,
-            "border_white": border_white, "color_gap": color_gap, "paper_share": paper_share, "ratio": ratio, "specks": region_count - 2}
-
-
-def image_color_information(image):
-    hsv_image = cv2.cvtColor(image, cv2.COLOR_RGB2HSV)
-    paper = (hsv_image[:, :, 1] < 25) & (hsv_image[:, :, 2] > 150)
-    return (hsv_image[:, :, 1] > 50) & (hsv_image[:, :, 2] > 40), hsv_image[:, :, 1].astype(np.float32), paper
-
-
-segmentation_methods.update({
-    "otsu_gray": otsu_gray,
-    "otsu_saturation": otsu_saturation,
-    "otsu_lab_a": otsu_lab_a,
-    "flood_border": flood_border,
-    "kmeans_lab": kmeans_lab,
-    "border_ring_distance": border_ring_distance,
-})
-
-FAST_CANDIDATES = ["otsu_gray", "otsu_saturation", "otsu_lab_a", "flood_border", "kmeans_lab", "border_ring_distance"]
-
-
-def best_of_fast(image):
-    colored, saturation, paper = image_color_information(image)
-    candidate_masks = {name: segmentation_methods[name](image) for name in FAST_CANDIDATES}
-    scores = {name: mask_quality(mask, colored, saturation, paper)["quality"] for name, mask in candidate_masks.items()}
-    best_name = max(scores, key=scores.get)
-    return candidate_masks[best_name], best_name, scores
-
-
 def keep_largest(mask):
-    region_count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
-    if region_count < 2:
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    if count < 2:
         return mask
-    return ((labels == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))).astype(np.uint8)) * 255
+    largest_id = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    return ((labels == largest_id).astype(np.uint8)) * 255
 
 
-def clean_mask(mask, close_size=9, open_size=0):
-    if close_size:
-        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (close_size, close_size)))
-    mask = keep_largest(fill_holes(mask))
-    if open_size:
-        mask = keep_largest(cv2.morphologyEx(mask, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (open_size, open_size))))
-    return mask
+def clean_mask(mask, close_size=CLOSE_SIZE):
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (close_size, close_size))
+    closed = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+    return keep_largest(fill_holes(closed))
 
 
-def mask_box(mask):
-    x, y, width, height = cv2.boundingRect(mask)
-    return slice(y, y + height), slice(x, x + width)
-
+# ---- Notebook 05: Color & Texture Features ----
 
 def color_features(image, mask):
-    names = [
-        "sat_mean", "sat_std", "val_mean", "val_std", "hue_sin", "hue_cos", "hue_resultant",
-        "L_mean", "L_std", "a_mean", "a_std", "b_mean", "b_std",
-        "red_share", "orange_share", "yellow_share", "green_share", "dark_share",
-    ]
-    inside = mask > 0
-    if not inside.any():
-        return {f"color_{name}": 0.0 for name in names}
-    hsv_image = cv2.cvtColor(image, cv2.COLOR_RGB2HSV)
-    lab_image = cv2.cvtColor(image, cv2.COLOR_RGB2LAB).astype(np.float32)
-    hue = hsv_image[:, :, 0][inside].astype(np.float32)
-    saturation = hsv_image[:, :, 1][inside].astype(np.float32)
-    value = hsv_image[:, :, 2][inside].astype(np.float32)
-    lightness, green_red, blue_yellow = (lab_image[:, :, channel][inside] for channel in range(3))
-    angle = hue * np.pi / 90.0
-    sin_mean = float(np.sin(angle).mean())
-    cos_mean = float(np.cos(angle).mean())
-    hue_resultant = float(np.hypot(sin_mean, cos_mean))
-    is_red = (hue < 8) | (hue > 171)
-    values = [
-        saturation.mean(), saturation.std(), value.mean(), value.std(),
-        sin_mean, cos_mean, hue_resultant,
-        lightness.mean(), lightness.std(), green_red.mean(), green_red.std(), blue_yellow.mean(), blue_yellow.std(),
-        is_red.mean(), ((hue >= 8) & (hue <= 20)).mean(),
-        ((hue >= 21) & (hue <= 37)).mean(), ((hue >= 38) & (hue <= 90)).mean(),
-        (value < 60).mean(),
-    ]
-    return {f"color_{name}": float(value) for name, value in zip(names, values)}
+    n_bins = int(np.prod(RGB_BINS))
+    if np.count_nonzero(mask) == 0:
+        return {f"color_rgb_hist_{i:02d}": 0.0 for i in range(n_bins)}
+    hist = cv2.calcHist([image], [0, 1, 2], mask, list(RGB_BINS), [0, 256, 0, 256, 0, 256]).ravel()
+    total = float(hist.sum())
+    if total > 0:
+        hist = hist / total
+    return {f"color_rgb_hist_{i:02d}": float(val) for i, val in enumerate(hist)}
 
 
-GLCM_LEVELS = 8
-GLCM_OFFSETS = {"0": (0, 1), "45": (-1, 1), "90": (-1, 0), "135": (-1, -1)}
+def quantize_image(gray_image, levels=GLCM_LEVELS):
+    return (gray_image.astype(np.uint16) * levels // 256).astype(np.uint8)
 
 
-def quantize_tomato(gray_image, mask, levels=GLCM_LEVELS):
-    low, high = np.percentile(gray_image[mask > 0], [1, 99])
-    scaled = np.clip((gray_image.astype(np.float32) - low) / max(high - low, 1), 0, 0.999)
-    return (scaled * levels).astype(np.uint8)
-
-
-def glcm_matrix(level_image, mask, row_step, column_step, levels=GLCM_LEVELS):
+def glcm_matrix(level_image, mask, row_step, col_step, levels=GLCM_LEVELS):
     height, width = level_image.shape
-    first_rows = slice(max(-row_step, 0), height - max(row_step, 0))
-    second_rows = slice(max(row_step, 0), height - max(-row_step, 0))
-    first_columns = slice(max(-column_step, 0), width - max(column_step, 0))
-    second_columns = slice(max(column_step, 0), width - max(-column_step, 0))
-    valid = (mask[first_rows, first_columns] > 0) & (mask[second_rows, second_columns] > 0)
-    first = level_image[first_rows, first_columns][valid].astype(np.int64)
-    second = level_image[second_rows, second_columns][valid].astype(np.int64)
-    pair_counts = np.bincount(first * levels + second, minlength=levels * levels).reshape(levels, levels).astype(np.float64)
-    symmetric_counts = pair_counts + pair_counts.T
-    return symmetric_counts / max(symmetric_counts.sum(), 1)
+    r1 = slice(max(-row_step, 0), height - max(row_step, 0))
+    r2 = slice(max(row_step, 0), height - max(-row_step, 0))
+    c1 = slice(max(-col_step, 0), width - max(col_step, 0))
+    c2 = slice(max(col_step, 0), width - max(-col_step, 0))
+    valid = (mask[r1, c1] > 0) & (mask[r2, c2] > 0)
+    if not valid.any():
+        return np.eye(levels, dtype=np.float64) / levels
+    first = level_image[r1, c1][valid].astype(np.int64)
+    second = level_image[r2, c2][valid].astype(np.int64)
+    counts = np.bincount(first * levels + second, minlength=levels * levels).reshape(levels, levels).astype(np.float64)
+    symmetric = counts + counts.T
+    total = symmetric.sum()
+    return symmetric / total if total > 0 else np.eye(levels, dtype=np.float64) / levels
 
 
 def glcm_properties(matrix):
-    row_levels, column_levels = np.indices(matrix.shape)
+    rows, cols = np.indices(matrix.shape)
     nonzero = matrix[matrix > 0]
     return {
-        "contrast": np.sum((row_levels - column_levels) ** 2 * matrix),
-        "homogeneity": np.sum(matrix / (1 + (row_levels - column_levels) ** 2)),
+        "contrast": np.sum((rows - cols) ** 2 * matrix),
+        "homogeneity": np.sum(matrix / (1 + (rows - cols) ** 2)),
         "entropy": -np.sum(nonzero * np.log(nonzero)),
     }
 
 
-def inner_tomato(image, mask):
-    box = mask_box(mask)
-    crop_rgb = image[box]
-    crop_mask = mask[box]
-    gray_image = cv2.cvtColor(crop_rgb, cv2.COLOR_RGB2GRAY)
-    height, width = crop_mask.shape
-    kernel_size = max(3, min(11, int(min(height, width) * 0.06) | 1))
-    inner_mask = cv2.erode(crop_mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel_size, kernel_size)))
-    if np.count_nonzero(inner_mask) < 200:
-        inner_mask = crop_mask
-    return crop_rgb, gray_image, inner_mask
-
-
 def texture_features(image, mask):
-    names = [
-        "contrast", "homogeneity", "entropy",
-        "glcm_contrast_d3", "glcm_homogeneity_d3",
-        "dark_share", "edge_density", "grad_p90",
-    ]
+    names = ["contrast", "homogeneity", "entropy"]
     if np.count_nonzero(mask) < 100:
         return {f"texture_{name}": 0.0 for name in names}
-    _, gray_image, inner_mask = inner_tomato(image, mask)
-    level_image = quantize_tomato(gray_image, inner_mask)
-    properties_d1 = [glcm_properties(glcm_matrix(level_image, inner_mask, row, column)) for row, column in GLCM_OFFSETS.values()]
-    features = {f"texture_{name}": float(np.mean([values[name] for values in properties_d1])) for name in ["contrast", "homogeneity", "entropy"]}
-    properties_d3 = [glcm_properties(glcm_matrix(level_image, inner_mask, row * 3, column * 3)) for row, column in [(0, 1), (-1, 0)]]
-    features["texture_glcm_contrast_d3"] = float(np.mean([values["contrast"] for values in properties_d3]))
-    features["texture_glcm_homogeneity_d3"] = float(np.mean([values["homogeneity"] for values in properties_d3]))
-    inside = inner_mask > 0
-    dark_mask = inside & (gray_image < 0.6 * np.median(gray_image[inside]))
-    features["texture_dark_share"] = float(dark_mask.sum() / max(inside.sum(), 1))
-    blurred = cv2.GaussianBlur(gray_image, (5, 5), 0)
-    edges = cv2.Canny(blurred, 50, 150)
-    features["texture_edge_density"] = float((edges[inside] > 0).mean())
-    gx = cv2.Sobel(blurred, cv2.CV_32F, 1, 0, ksize=3)
-    gy = cv2.Sobel(blurred, cv2.CV_32F, 0, 1, ksize=3)
-    features["texture_grad_p90"] = float(np.percentile(np.hypot(gx, gy)[inside], 90))
-    return features
 
+    x, y, width, height = cv2.boundingRect(mask)
+    crop_mask = mask[y:y + height, x:x + width]
+    gray = cv2.cvtColor(image[y:y + height, x:x + width], cv2.COLOR_RGB2GRAY)
+    levels = quantize_image(gray, GLCM_LEVELS)
+
+    props_d1 = [glcm_properties(glcm_matrix(levels, crop_mask, r, c)) for r, c in GLCM_OFFSETS]
+    return {f"texture_{k}": float(np.mean([p[k] for p in props_d1])) for k in names}
+
+
+# ---- Image I/O & Model Inference ----
 
 def decode_image(file_bytes):
     image = cv2.imdecode(np.frombuffer(file_bytes, np.uint8), cv2.IMREAD_UNCHANGED)
@@ -336,27 +144,25 @@ def decode_image(file_bytes):
 
 def image_to_data_uri(image):
     _, buffer = cv2.imencode(".png", cv2.cvtColor(image, cv2.COLOR_RGB2BGR))
-    encoded = base64.b64encode(buffer).decode("ascii")
-    return f"data:image/png;base64,{encoded}"
+    return f"data:image/png;base64,{base64.b64encode(buffer).decode('ascii')}"
 
 
 @st.cache_resource
 def load_model():
     model = joblib.load(MODEL_DIR / "best_model.joblib")
-    with open(MODEL_DIR / "model_settings.json") as settings_file:
-        settings = json.load(settings_file)
+    with open(MODEL_DIR / "model_settings.json") as f:
+        settings = json.load(f)
     return model, settings
 
 
 def classify(image, model, settings):
-    raw_mask, chosen_method, scores = best_of_fast(image)
-    clean = clean_mask(raw_mask, CLOSE_SIZE, 0)
+    raw_mask = otsu_segment(image)
+    clean = clean_mask(raw_mask)
     ratio = np.count_nonzero(clean) / clean.size
     features = {**color_features(image, clean), **texture_features(image, clean)}
     row = pd.DataFrame([features])[settings["columns"]]
-    probabilities = model.predict_proba(row)[0]
-    probability_table = pd.Series(probabilities, index=model.classes_).reindex(CLASS_ORDER)
-    return raw_mask, clean, chosen_method, scores, ratio, probability_table, row
+    probabilities = pd.Series(model.predict_proba(row)[0], index=model.classes_).reindex(CLASS_ORDER)
+    return ratio, probabilities
 
 
 # ---- App Flow ----
@@ -379,8 +185,8 @@ if image is None:
     st.error("This file could not be read as an image.")
     st.stop()
 
-with st.spinner("Running segmentation, morphology, feature extraction, and classification..."):
-    raw_mask, clean, chosen_method, scores, ratio, probabilities, feature_row = classify(image, model, settings)
+with st.spinner("Segmenting and classifying..."):
+    ratio, probabilities = classify(image, model, settings)
 
 render_result(
     thumb_uri=image_to_data_uri(image),
@@ -388,5 +194,5 @@ render_result(
     predicted=probabilities.idxmax(),
     confidence=float(probabilities.max()),
     ratio=ratio,
-    chosen_method=chosen_method,
+    chosen_method="otsu",
 )

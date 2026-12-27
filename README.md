@@ -66,6 +66,11 @@ pip install -r requirements.txt
 
 > `requirements.txt` pins `scikit-learn==1.9.1` to match the saved model in `models/best_model.joblib`. To execute the notebooks in `notebooks/`, install `jupyter` or `ipykernel` as well.
 
+## Running the Notebooks
+
+- **Ready out of the box (no dataset required):** `streamlit run app.py`, `06_ML_Classification.ipynb`, and `07_Evaluation_and_Results.ipynb` all run directly on a fresh clone using the saved features and model.
+- **Re-running the full pipeline (`01` to `07`):** Because the raw images are excluded via `.gitignore`, place the Kaggle Tomatoes Dataset (`train/` and `val/` folders containing `Unripe`, `Ripe`, `Old`, `Damaged`) inside `dataset/content/ieee-mbl-cls/`, then run Notebooks `01` through `07` in order.
+
 ## Running the Streamlit App
 
 With the virtual environment activated, launch the app from the project root:

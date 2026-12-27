@@ -40,10 +40,10 @@
     "Ripe",
     "Unripe"
   ],
-  "cv_macro_f1": 0.9368,
+  "cv_macro_f1": 0.9193,
   "training_accuracy": 1.0,
-  "training_images": 6487,
+  "training_images": 6380,
   "removed_validation_copies": 13,
-  "removed_suspicious": 20,
+  "removed_suspicious": 133,
   "seed": 42
 }

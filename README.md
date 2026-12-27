@@ -29,9 +29,9 @@ Tomato State Classification/
 
 - **Model:** Random Forest (`n_estimators=500`, `max_features="sqrt"`, `min_samples_leaf=1`, `class_weight="balanced"`)
 - **Features:** 26 features (18 Color + 8 Texture) measured strictly inside the cleaned tomato mask
-- **5-Fold Cross-Validation Macro F1:** `93.68%`
-- **Validation Accuracy (706 images):** `93.06%`
-- **Validation Macro F1 (706 images):** `92.35%` (`91.98%` excluding near-duplicates)
+- **5-Fold Cross-Validation Macro F1:** `91.93%`
+- **Validation Accuracy (700 images):** `92.00%`
+- **Validation Macro F1 (700 images):** `90.98%`
 
 ## Installation
 
